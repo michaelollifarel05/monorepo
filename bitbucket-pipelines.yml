@@ -1,0 +1,35 @@
+image: atlassian/default-image:4
+
+pipelines:
+  default:
+    - step:
+        name: Build and Push Go
+        services:
+          - docker
+        caches:
+          - docker
+        script:
+          - docker build -t michaelsagala/go-service:latest ./go-service
+          - echo $DOCKERHUB_TOKEN | docker login -u michaelsagala --password-stdin
+          - docker push michaelsagala/go-service:$BITBUCKET_COMMIT
+    - step:
+        name: Build and Push Node
+        services:
+          - docker
+        caches:
+          - docker
+        script:
+          - docker build -t michaelsagala/node-service:latest ./node-service
+          - echo $DOCKERHUB_TOKEN | docker login -u michaelsagala --password-stdin
+          - docker push michaelsagala/node-service:$BITBUCKET_COMMIT
+    - step:
+        name: Deploy K8s
+        services:
+          - docker
+        caches:
+          - docker
+        script:
+          - sed -i "s/IMAGE_TAG_GOLANG/$BITBUCKET_COMMIT/g" golang-service/k8s/deployment.yaml 
+          - sed -i "s/IMAGE_TAG_NODE/$BITBUCKET_COMMIT/g" node-service/k8s/deployment.yaml 
+          - kubectl apply -f golang-service/k8s/
+          - kubectl apply -f node-service/k8s/
